@@ -46,7 +46,6 @@ const heroSlides = [
 
 export function HomePage() {
   const [heroSlideIdx, setHeroSlideIdx] = useState(0);
-  const [carouselIdx, setCarouselIdx] = useState(0);
   const [products, setProducts] = useState<any[]>([]);
   const [blogPosts, setBlogPosts] = useState<any[]>([]);
 
@@ -71,7 +70,8 @@ export function HomePage() {
     return () => clearInterval(timer);
   }, []);
 
-  const featuredProducts = products.filter((p) => p.featured);
+  // The API returns products in the order they were added, so the newest are last.
+  const latestProducts = [...products].reverse().slice(0, 6);
   const latestBlogPosts = [...blogPosts]
     .sort((a, b) => {
       const dateA = Date.parse(a.date) || 0;
@@ -80,8 +80,6 @@ export function HomePage() {
       return dateB - dateA;
     })
     .slice(0, 8);
-  const perPage = 3;
-  const maxCarousel = Math.max(0, Math.ceil(products.length / perPage) - 1);
 
   const currentHeroSlide = heroSlides[heroSlideIdx];
 
@@ -386,66 +384,6 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* ── FEATURED PRODUCTS CAROUSEL ── */}
-      <section className="py-20 bg-white dark:bg-[#0F1115]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-end justify-between mb-10">
-            <div>
-              <p className="text-[#3B82F6] font-semibold text-sm uppercase tracking-widest mb-2">
-                Nổi Bật
-              </p>
-              <h2 className="text-3xl lg:text-4xl font-bold text-[#0F1115] dark:text-white">
-                Lựa Chọn Hàng Đầu Tuần Này
-              </h2>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setCarouselIdx((p) => Math.max(0, p - 1))}
-                disabled={carouselIdx === 0}
-                className="w-10 h-10 rounded-xl border border-gray-200 dark:border-white/10 flex items-center justify-center text-gray-600 dark:text-gray-400 hover:border-[#3B82F6] hover:text-[#3B82F6] disabled:opacity-30 transition-all"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => setCarouselIdx((p) => Math.min(maxCarousel, p + 1))}
-                disabled={carouselIdx === maxCarousel}
-                className="w-10 h-10 rounded-xl border border-gray-200 dark:border-white/10 flex items-center justify-center text-gray-600 dark:text-gray-400 hover:border-[#3B82F6] hover:text-[#3B82F6] disabled:opacity-30 transition-all"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {products
-              .slice(carouselIdx * perPage, carouselIdx * perPage + perPage)
-              .map((product, i) => (
-                <motion.div
-                  key={product.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: i * 0.1 }}
-                >
-                  <ProductCard product={product} />
-                </motion.div>
-              ))}
-          </div>
-
-          <div className="text-center mt-10">
-            <Link to="/laptops">
-              <Button
-                variant="outline"
-                className="border-gray-200 dark:border-white/10 text-[#0F1115] dark:text-white hover:border-[#3B82F6] hover:text-[#3B82F6] px-8 rounded-xl"
-              >
-                Xem Tất Cả Laptop
-                <ArrowRight className="w-4 h-4 ml-2" />
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </section>
-
       {/* ── LATEST BLOG POSTS ── */}
       <section className="py-20 bg-gray-50 dark:bg-[#0F1115]/60">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -531,6 +469,48 @@ export function HomePage() {
                 className="border-gray-200 dark:border-white/10 text-[#0F1115] dark:text-white hover:border-[#3B82F6] hover:text-[#3B82F6] px-8 rounded-xl"
               >
                 Xem Tất Cả Blog
+                <ArrowRight className="w-4 h-4 ml-2" />
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ── FEATURED PRODUCTS (6 newest) ── */}
+      <section className="py-20 bg-white dark:bg-[#0F1115]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="mb-10">
+            <div>
+              <p className="text-[#3B82F6] font-semibold text-sm uppercase tracking-widest mb-2">
+                Nổi Bật
+              </p>
+              <h2 className="text-3xl lg:text-4xl font-bold text-[#0F1115] dark:text-white">
+                Laptop Mới Đăng
+              </h2>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {latestProducts.map((product, i) => (
+                <motion.div
+                  key={product.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: i * 0.1 }}
+                >
+                  <ProductCard product={product} />
+                </motion.div>
+              ))}
+          </div>
+
+          <div className="text-center mt-10">
+            <Link to="/laptops">
+              <Button
+                variant="outline"
+                className="border-gray-200 dark:border-white/10 text-[#0F1115] dark:text-white hover:border-[#3B82F6] hover:text-[#3B82F6] px-8 rounded-xl"
+              >
+                Xem Tất Cả Laptop
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
             </Link>

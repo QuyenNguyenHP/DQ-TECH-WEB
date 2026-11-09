@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { motion } from "motion/react";
-import { Calendar, Clock, Tag, ArrowRight, Search } from "lucide-react";
+import { Calendar, Clock, Tag, ArrowRight, Search, X } from "lucide-react";
 import { fetchBlogs } from "../lib/contentApi";
 import { BLOG_CATEGORIES, getBlogCategory } from "../lib/blogCategories";
 
@@ -10,6 +10,16 @@ export function BlogPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [blogPosts, setBlogPosts] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  // Selected tag lives in the URL (?tag=...) so tag links from posts work and can be shared.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedTag = searchParams.get("tag") ?? "";
+
+  const selectTag = (tag: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (tag && tag.toLowerCase() !== selectedTag.toLowerCase()) next.set("tag", tag);
+    else next.delete("tag");
+    setSearchParams(next);
+  };
 
   useEffect(() => {
     fetchBlogs()
@@ -30,14 +40,30 @@ export function BlogPage() {
     })),
   ];
 
+  // All tags with post counts, most used first (case-insensitive).
+  const tagCounts = new Map<string, { tag: string; count: number }>();
+  blogPosts.forEach((post) =>
+    (post.tags ?? []).forEach((tag: string) => {
+      const key = tag.trim().toLowerCase();
+      if (!key) return;
+      const entry = tagCounts.get(key) ?? { tag: tag.trim(), count: 0 };
+      entry.count += 1;
+      tagCounts.set(key, entry);
+    })
+  );
+  const allTags = [...tagCounts.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, "vi"));
+
   const filteredPosts = blogPosts.filter((post) => {
     const matchesCategory = selectedCategory === "all" || post.category === selectedCategory;
+    const matchesTag =
+      selectedTag === "" ||
+      (post.tags ?? []).some((tag: string) => tag.trim().toLowerCase() === selectedTag.trim().toLowerCase());
     const matchesSearch =
       searchQuery === "" ||
       post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       post.excerpt.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      post.tags.some((tag) => tag.toLowerCase().includes(searchQuery.toLowerCase()));
-    return matchesCategory && matchesSearch;
+      (post.tags ?? []).some((tag: string) => tag.toLowerCase().includes(searchQuery.toLowerCase()));
+    return matchesCategory && matchesTag && matchesSearch;
   });
 
   return (
@@ -115,12 +141,51 @@ export function BlogPage() {
               />
             </div>
           </div>
+
         </div>
       </section>
 
       {/* Blog Posts Grid */}
       <section className="py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          {/* Tags */}
+          {allTags.length > 0 && (
+            <div className="mb-8 flex flex-wrap items-center gap-2 justify-center md:justify-start">
+              <span className="flex items-center gap-1 text-xs text-gray-500 mr-1">
+                <Tag className="w-3.5 h-3.5" /> Tag:
+              </span>
+              {allTags.slice(0, 20).map(({ tag, count }) => {
+                const active = tag.toLowerCase() === selectedTag.trim().toLowerCase();
+                return (
+                  <button
+                    key={tag}
+                    onClick={() => selectTag(tag)}
+                    className={`px-2.5 py-1 rounded-lg text-xs transition-all border ${
+                      active
+                        ? "bg-[#3B82F6]/20 text-[#3B82F6] border-[#3B82F6]/40"
+                        : "bg-white/5 text-gray-400 border-white/10 hover:text-white hover:bg-white/10"
+                    }`}
+                  >
+                    #{tag} <span className="text-gray-500">({count})</span>
+                  </button>
+                );
+              })}
+              {selectedTag && (
+                <button
+                  onClick={() => selectTag("")}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs text-gray-300 border border-white/20 hover:bg-white/10"
+                >
+                  <X className="w-3 h-3" /> Bỏ lọc tag
+                </button>
+              )}
+            </div>
+          )}
+          {selectedTag && (
+            <p className="text-sm text-gray-400 mb-6">
+              Bài viết có tag <span className="text-[#3B82F6] font-medium">#{selectedTag}</span>
+              {" "}({filteredPosts.length})
+            </p>
+          )}
           {isLoading ? (
             <div className="text-center py-20">
               <p className="text-gray-400">Đang tải bài viết...</p>
@@ -182,14 +247,15 @@ export function BlogPage() {
 
                     {/* Tags */}
                     <div className="flex flex-wrap gap-2 mb-4">
-                      {post.tags.slice(0, 3).map((tag) => (
-                        <span
+                      {(post.tags ?? []).slice(0, 3).map((tag: string) => (
+                        <button
                           key={tag}
-                          className="inline-flex items-center gap-1 text-xs text-gray-500 bg-white/5 px-2 py-1 rounded-lg"
+                          onClick={() => selectTag(tag)}
+                          className="inline-flex items-center gap-1 text-xs text-gray-500 bg-white/5 px-2 py-1 rounded-lg hover:text-[#3B82F6] hover:bg-white/10 transition-colors"
                         >
                           <Tag className="w-3 h-3" />
                           {tag}
-                        </span>
+                        </button>
                       ))}
                     </div>
 

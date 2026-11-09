@@ -55,9 +55,9 @@ export function ProductCard({ product }: ProductCardProps) {
         </div>
 
         <div className="flex flex-wrap gap-1.5 mb-3">
-          {[product.specs.cpu.split(" ").slice(0, 3).join(" "), product.specs.ram, product.specs.ssd].map((spec) => (
+          {[product.specs.cpu.split(" ").slice(0, 3).join(" "), product.specs.ram, product.specs.ssd].map((spec, i) => (
             <span
-              key={spec}
+              key={i}
               className="text-xs bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-gray-400 px-2 py-0.5 rounded-md"
             >
               {spec}

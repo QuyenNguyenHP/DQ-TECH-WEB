@@ -130,14 +130,15 @@ export function BlogPostPage() {
             </div>
 
             <div className="flex flex-wrap gap-2 mb-6">
-              {post.tags.map((tag) => (
-                <span
+              {(post.tags ?? []).map((tag: string) => (
+                <Link
                   key={tag}
-                  className="inline-flex items-center gap-1 text-xs text-gray-500 bg-white/5 px-3 py-1.5 rounded-lg border border-white/10"
+                  to={`/blog?tag=${encodeURIComponent(tag)}`}
+                  className="inline-flex items-center gap-1 text-xs text-gray-500 bg-white/5 px-3 py-1.5 rounded-lg border border-white/10 hover:text-[#3B82F6] hover:border-[#3B82F6]/40 transition-colors"
                 >
                   <Tag className="w-3 h-3" />
                   {tag}
-                </span>
+                </Link>
               ))}
             </div>
 
