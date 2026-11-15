@@ -22,6 +22,16 @@ export interface Presentation {
 
 export const presentations: Presentation[] = [
   {
+    slug: "r1-stairs-one-leg",
+    title: "Teaching Robot R1 to Climb Stairs and Stand on One Leg",
+    description:
+      "Robot R1 học leo cầu thang và đứng một chân trong mô phỏng: cách điều khiển 24 động cơ, bộ não (policy) mạng nơ-ron, huấn luyện PPO trong phòng tập ảo và lộ trình lên robot thật.",
+    date: "2026-11-15T12:00:00",
+    cover: "/decks/r1-stairs-one-leg/assets/result-stairs.webp",
+    tags: ["Unitree R1", "Reinforcement Learning", "MuJoCo", "Sim2Real"],
+    language: "EN",
+  },
+  {
     slug: "r1-journey",
     title: "Unitree R1 Journey",
     description:
