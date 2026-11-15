@@ -9,6 +9,7 @@ const navLinks = [
   { to: "/", label: "Trang Chủ", isActive: (path: string) => path === "/" },
   { to: "/giai-phap-ai", label: "Dịch Vụ", isActive: (path: string) => path.startsWith("/giai-phap-ai") },
   { to: "/blog", label: "Blog", isActive: (path: string) => path.startsWith("/blog") },
+  { to: "/presentations", label: "Presentation", isActive: (path: string) => path.startsWith("/presentations") },
   { to: "/contact", label: "Liên Hệ", isActive: (path: string) => path === "/contact" },
 ];
 

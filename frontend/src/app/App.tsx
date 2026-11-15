@@ -11,6 +11,7 @@ import { WebsiteDesignPage } from "./pages/WebsiteDesignPage";
 import { BlogPage } from "./pages/BlogPage";
 import { AiSolutionsPage } from "./pages/AiSolutionsPage";
 import { BlogPostPage } from "./pages/BlogPostPage";
+import { PresentationsPage } from "./pages/PresentationsPage";
 import { AdminLoginPage } from "./pages/AdminLoginPage";
 import { AdminDashboardPage } from "./pages/AdminDashboardPage";
 
@@ -61,6 +62,7 @@ function Layout() {
           <Route path="/camera-giam-sat" element={<Navigate to="/" replace />} />
           <Route path="/blog" element={<BlogPage />} />
           <Route path="/blog/:slug" element={<BlogPostPage />} />
+          <Route path="/presentations" element={<PresentationsPage />} />
           <Route path="/contact" element={<ContactPage />} />
         </Routes>
       </main>

@@ -1,0 +1,37 @@
+// Presentation archive shown at /presentations.
+//
+// Each presentation is a standalone website copied as-is into
+// frontend/public/decks/<slug>/ (index.html + its assets). It opens full screen,
+// outside the React app, so its own scripts, videos and styles all work.
+//
+// To add one: copy the folder to public/decks/<slug>/, then add an entry below
+// (newest first is not required; the page sorts by date).
+
+export interface Presentation {
+  slug: string;
+  title: string;
+  description: string;
+  /** ISO date of the talk. */
+  date: string;
+  /** Cover image path, usually inside the deck's own assets folder. */
+  cover: string;
+  tags: string[];
+  /** Language of the slides, shown as a badge. */
+  language?: string;
+}
+
+export const presentations: Presentation[] = [
+  {
+    slug: "r1-journey",
+    title: "Unitree R1 Journey",
+    description:
+      "Hành trình làm việc với robot hình người Unitree R1: bảng điều khiển, Vision AI, điều khiển từ xa bằng Meta Quest 3, các động tác tự huấn luyện và lộ trình tiếp theo.",
+    date: "2026-11-15",
+    cover: "/decks/r1-journey/assets/hero.webp",
+    tags: ["Unitree R1", "Robotics", "Teleoperation", "Vision AI"],
+    language: "EN",
+  },
+];
+
+/** Public URL of a deck. Points at index.html so it never depends on Apache's DirectoryIndex. */
+export const presentationUrl = (p: Presentation) => `/decks/${p.slug}/index.html`;

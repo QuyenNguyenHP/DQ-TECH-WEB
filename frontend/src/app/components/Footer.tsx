@@ -56,6 +56,7 @@ export function Footer() {
                 { label: "Trang Chủ", to: "/" },
                 { label: "Xem Laptop", to: "/laptops" },
                 { label: "Blog & Tin Tức", to: "/blog" },
+                { label: "Presentation", to: "/presentations" },
                 { label: "Liên Hệ", to: "/contact" },
                 { label: "Chính Sách Bảo Hành", to: "/contact" },
                 { label: "Câu Hỏi Thường Gặp", to: "/contact" },

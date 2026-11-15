@@ -32,13 +32,17 @@ README.md            Full production deployment procedure
 
 ## Routes
 
-Navbar: Trang Chủ · Dịch Vụ · Blog · Liên Hệ (flat links, no dropdown).
+Navbar: Trang Chủ · Dịch Vụ · Blog · Presentation · Liên Hệ (flat links, no dropdown).
 
 - `/` - Homepage: hero, laptop + AI services intro, featured laptops, latest posts
 - `/giai-phap-ai` - "Dịch Vụ": AI consulting and process automation page
 - `/blog` - Blog list, newest post first
 - `/blog/:slug` - Blog post, with social share buttons
 - `/laptops`, `/laptops/:id` - Laptop catalogue
+- `/presentations` - Presentation archive; list in `src/app/data/presentations.ts`,
+  each deck is a standalone site copied as-is to `public/decks/<slug>/` and
+  opened at `/decks/<slug>/index.html` (scripts run; not under `/presentations/`
+  because a real folder there would shadow the React route on Apache)
 - `/contact` - Contact
 - `/thiet-ke-website` - Website design page, kept but not linked from nav/footer
 - `/admin/login`, `/admin/dashboard` - Admin (no Navbar/Footer)
