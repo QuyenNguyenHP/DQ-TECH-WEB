@@ -43,6 +43,8 @@ Navbar: Trang Chủ · Dịch Vụ · Blog · Presentation · Liên Hệ (flat l
   each deck is a standalone site copied as-is to `public/decks/<slug>/` and
   opened at `/decks/<slug>/index.html` (scripts run; not under `/presentations/`
   because a real folder there would shadow the React route on Apache)
+  Decks are public under the DQ TECH name: replace any other company name,
+  department or logo (including text inside screenshots) with DQ TECH before adding one.
 - `/contact` - Contact
 - `/thiet-ke-website` - Website design page, kept but not linked from nav/footer
 - `/admin/login`, `/admin/dashboard` - Admin (no Navbar/Footer)
