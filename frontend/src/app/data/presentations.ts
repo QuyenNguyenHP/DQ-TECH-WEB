@@ -22,6 +22,16 @@ export interface Presentation {
 
 export const presentations: Presentation[] = [
   {
+    slug: "so101-camera-pick",
+    title: "SO101 camera_pick: Click vào một vật, tay robot gắp nó",
+    description:
+      "Nhật ký làm việc 21/11/2026: gắp vật bằng camera với tay robot SO101, từ nhận diện vật, đổi toạ độ camera sang robot, mô phỏng đến chạy trên robot thật.",
+    date: "2026-11-21T12:00:00",
+    cover: "/decks/so101-camera-pick/assets/so101-reach.webp",
+    tags: ["SO101", "Robot Arm", "Computer Vision", "Pick and Place"],
+    language: "VI",
+  },
+  {
     slug: "r1-stairs-one-leg",
     title: "Teaching Robot R1 to Climb Stairs and Stand on One Leg",
     description:
