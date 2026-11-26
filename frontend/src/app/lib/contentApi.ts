@@ -1,5 +1,6 @@
 import type { BlogPost } from "../data/blogPosts";
 import type { Product } from "../data/products";
+import type { Presentation } from "../data/presentations";
 
 const API_BASE = (import.meta.env.VITE_CONTENT_API_BASE || "/api/content").replace(/\/$/, "");
 
@@ -125,5 +126,70 @@ export async function uploadAsset(file: File, target: "products" | "blogs") {
       filename: file.name,
       dataUrl,
     }),
+  });
+}
+
+// ---- Presentations (uploaded decks) ----
+
+export function fetchPresentations() {
+  return request<Presentation[]>("/presentations");
+}
+
+export function fetchAdminPresentations() {
+  return request<Presentation[]>("/presentations?includeDrafts=true");
+}
+
+export function createPresentation(p: Presentation) {
+  return request<Presentation>("/presentations", { method: "POST", body: JSON.stringify(p) });
+}
+
+export function updatePresentation(p: Presentation) {
+  return request<Presentation>(`/presentations/${encodeURIComponent(p.slug)}`, {
+    method: "PUT",
+    body: JSON.stringify(p),
+  });
+}
+
+export function deletePresentation(slug: string) {
+  return request<{ ok: true }>(`/presentations/${encodeURIComponent(slug)}`, { method: "DELETE" });
+}
+
+export interface DeckFile {
+  /** Path inside the deck, e.g. "index.html" or "assets/hero.webp". */
+  path: string;
+  file: File;
+}
+
+/**
+ * Uploads a deck's files one by one into a staging folder, then swaps them in
+ * place of the live deck. If anything fails, the live deck is left untouched.
+ */
+export async function uploadDeckFiles(
+  slug: string,
+  files: DeckFile[],
+  onProgress?: (done: number, total: number) => void
+) {
+  const base = `${API_BASE}/presentations/${encodeURIComponent(slug)}`;
+  await request(`/presentations/${encodeURIComponent(slug)}/files`, { method: "DELETE" });
+
+  let done = 0;
+  const queue = [...files];
+  const worker = async () => {
+    for (let item = queue.shift(); item; item = queue.shift()) {
+      const response = await fetch(`${base}/files?path=${encodeURIComponent(item.path)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/octet-stream" },
+        body: item.file,
+      });
+      if (!response.ok) {
+        throw new Error(`${item.path}: ${(await response.text()) || response.status}`);
+      }
+      onProgress?.(++done, files.length);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, files.length) }, worker));
+
+  return request<{ ok: true; url: string }>(`/presentations/${encodeURIComponent(slug)}/commit`, {
+    method: "POST",
   });
 }

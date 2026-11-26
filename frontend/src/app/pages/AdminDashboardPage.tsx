@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router";
 import { motion } from "motion/react";
-import { LogOut, Laptop, FileText, LayoutDashboard, Plus, Edit, Trash2, Search } from "lucide-react";
+import { LogOut, Laptop, FileText, LayoutDashboard, Plus, Edit, Trash2, Search, Presentation } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { isAuthenticated, logout } from "../utils/auth";
 import { toast } from "sonner";
 import { ProductModal } from "../components/admin/ProductModal";
 import { BlogModal } from "../components/admin/BlogModal";
+import { PresentationsManager } from "../components/admin/PresentationsManager";
 import { getBlogCategory } from "../lib/blogCategories";
 import {
   fetchAdminProducts,
@@ -22,7 +23,7 @@ import { formatCatalogPriceVnd } from "../lib/currency";
 
 export function AdminDashboardPage() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<"products" | "blogs">("products");
+  const [activeTab, setActiveTab] = useState<"products" | "blogs" | "presentations">("products");
 
   const [authChecked, setAuthChecked] = useState(false);
 
@@ -105,10 +106,22 @@ export function AdminDashboardPage() {
             <FileText className="w-4 h-4" />
             <span className="font-medium">Quản lý blog</span>
           </button>
+          <button
+            onClick={() => setActiveTab("presentations")}
+            className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg transition-all ${
+              activeTab === "presentations"
+                ? "bg-[#3B82F6] text-white shadow-lg shadow-blue-500/30"
+                : "text-gray-400 hover:text-white"
+            }`}
+          >
+            <Presentation className="w-4 h-4" />
+            <span className="font-medium">Presentation</span>
+          </button>
         </div>
 
         {activeTab === "products" && <ProductsManager />}
         {activeTab === "blogs" && <BlogsManager />}
+        {activeTab === "presentations" && <PresentationsManager />}
       </div>
     </div>
   );

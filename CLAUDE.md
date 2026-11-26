@@ -42,7 +42,11 @@ Navbar: Trang Chủ · Dịch Vụ · Blog · Presentation · Liên Hệ (flat l
 - `/presentations` - Presentation archive; list in `src/app/data/presentations.ts`,
   each deck is a standalone site copied as-is to `public/decks/<slug>/` and
   opened at `/decks/<slug>/index.html` (scripts run; not under `/presentations/`
-  because a real folder there would shadow the React route on Apache)
+  because a real folder there would shadow the React route on Apache).
+  Decks can also be uploaded in the admin (tab Presentation): the API
+  (`/api/content/presentations`) stores them in `backend/uploads/decks/<slug>/`
+  and metadata under `presentations` in `content-store.json`; they open at
+  `/uploads/decks/<slug>/index.html` and are listed together with the built-in ones.
   Decks are public under the DQ TECH name: replace any other company name,
   department or logo (including text inside screenshots) with DQ TECH before adding one.
 - `/contact` - Contact

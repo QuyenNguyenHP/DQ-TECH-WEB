@@ -6,6 +6,10 @@
 //
 // To add one: copy the folder to public/decks/<slug>/, then add an entry below
 // (newest first is not required; the page sorts by date).
+//
+// Decks can also be uploaded from the admin dashboard (tab Presentation). Those
+// are stored by the content API in backend/uploads/decks/<slug>/ and listed by
+// GET /api/content/presentations; the page shows both lists together.
 
 export interface Presentation {
   slug: string;
@@ -18,6 +22,10 @@ export interface Presentation {
   tags: string[];
   /** Language of the slides, shown as a badge. */
   language?: string;
+  /** Set for decks uploaded through the admin: full URL of the deck's index.html. */
+  url?: string;
+  /** Uploaded decks only: "draft" decks are hidden from the public page. */
+  status?: "draft" | "published";
 }
 
 export const presentations: Presentation[] = [
@@ -54,4 +62,4 @@ export const presentations: Presentation[] = [
 ];
 
 /** Public URL of a deck. Points at index.html so it never depends on Apache's DirectoryIndex. */
-export const presentationUrl = (p: Presentation) => `/decks/${p.slug}/index.html`;
+export const presentationUrl = (p: Presentation) => p.url || `/decks/${p.slug}/index.html`;

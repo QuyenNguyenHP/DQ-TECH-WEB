@@ -31,9 +31,10 @@ export default defineConfig({
     },
   },
   server: {
+    // CONTENT_API_PROXY points the dev server at another API (e.g. a test copy).
     proxy: {
-      '/api/content': 'http://127.0.0.1:8000',
-      '/uploads': 'http://127.0.0.1:8000',
+      '/api/content': process.env.CONTENT_API_PROXY || 'http://127.0.0.1:8000',
+      '/uploads': process.env.CONTENT_API_PROXY || 'http://127.0.0.1:8000',
     },
   },
 

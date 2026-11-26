@@ -5,6 +5,7 @@ import mimetypes
 import os
 import re
 import secrets
+import shutil
 import sys
 import threading
 import time
@@ -30,7 +31,9 @@ PORT = int(os.environ.get("CONTENT_API_PORT", "8000"))
 ALLOW_ORIGIN = os.environ.get("CONTENT_API_ALLOW_ORIGIN", "").strip()
 AGENT_API_KEY = os.environ.get("CONTENT_API_AGENT_KEY", "").strip()
 AGENT_CAN_PUBLISH = os.environ.get("CONTENT_API_AGENT_CAN_PUBLISH", "false").lower() == "true"
+DECK_FILE_LIMIT_BYTES = int(float(os.environ.get("CONTENT_API_MAX_DECK_FILE_MB", "200")) * 1024 * 1024)
 STORE_LOCK = threading.Lock()
+DECK_LOCK = threading.Lock()
 
 # Admin login. Set CONTENT_API_ADMIN_PASSWORD_HASH (create one with
 # `python3 backend/server.py hash-password`). CONTENT_API_ADMIN_PASSWORD (plain)
@@ -135,6 +138,7 @@ def load_config():
     config["uploadsDir"] = (ROOT_DIR / config["uploadsDir"]).resolve()
     config["productUploadsDir"] = config["uploadsDir"] / "products"
     config["blogUploadsDir"] = config["uploadsDir"] / "blogs"
+    config["deckUploadsDir"] = config["uploadsDir"] / "decks"
     return config
 
 
@@ -166,11 +170,16 @@ def ensure_upload_dirs():
     ensure_dir(CONFIG["uploadsDir"])
     ensure_dir(CONFIG["productUploadsDir"])
     ensure_dir(CONFIG["blogUploadsDir"])
+    ensure_dir(CONFIG["deckUploadsDir"])
 
 
 def read_store():
     with STORE_LOCK:
-        return json.loads(CONFIG["dataFile"].read_text(encoding="utf-8"))
+        store = json.loads(CONFIG["dataFile"].read_text(encoding="utf-8"))
+    # Stores written before presentations existed have no such key.
+    if not isinstance(store.get("presentations"), list):
+        store["presentations"] = []
+    return store
 
 
 def is_published(item: dict) -> bool:
@@ -363,6 +372,84 @@ def delete_orphaned_assets(asset_urls: set, remaining_store: dict) -> list:
             deleted_urls.append(asset_url)
 
     return deleted_urls
+
+
+# ---------------------------------------------------------------------------
+# Presentations (uploaded decks)
+#
+# Each deck is a standalone site stored in uploads/decks/<slug>/ (index.html +
+# its assets) and opened at /uploads/decks/<slug>/index.html. Files are uploaded
+# one by one into uploads/decks/.incoming-<slug>/ and swapped into place by
+# /commit, so a failed or partial upload never breaks the live deck.
+# ---------------------------------------------------------------------------
+
+SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+STATIC_DECKS_DIR = ROOT_DIR / "frontend" / "public" / "decks"
+
+
+def validate_deck_slug(slug: str) -> str:
+    if not isinstance(slug, str) or not SLUG_RE.match(slug) or len(slug) > 80:
+        raise ValueError("Slug chỉ gồm chữ thường a-z, số và dấu gạch ngang")
+    return slug
+
+
+def deck_dir(slug: str) -> Path:
+    return CONFIG["deckUploadsDir"] / validate_deck_slug(slug)
+
+
+def deck_incoming_dir(slug: str) -> Path:
+    return CONFIG["deckUploadsDir"] / f".incoming-{validate_deck_slug(slug)}"
+
+
+def deck_url(slug: str) -> str:
+    return f'{CONFIG["uploadsUrlPrefix"]}/decks/{slug}/index.html'
+
+
+def safe_deck_relative_path(base: Path, relative: str) -> Path:
+    """Resolve a deck-relative path like 'assets/img/a.webp' strictly inside base."""
+    if not isinstance(relative, str) or not relative or len(relative) > 300:
+        raise ValueError("Invalid file path")
+    if relative.startswith("/") or "\\" in relative or "\x00" in relative:
+        raise ValueError("Invalid file path")
+    parts = relative.split("/")
+    if any(part in ("", ".", "..") or part.startswith(".") or any(ord(c) < 32 for c in part) for part in parts):
+        raise ValueError(f"Invalid file path: {relative}")
+    target = (base / relative).resolve()
+    if base.resolve() not in target.parents:
+        raise ValueError(f"Invalid file path: {relative}")
+    return target
+
+
+def normalize_presentation(payload: dict, existing: dict = None) -> dict:
+    title = str(payload.get("title", "")).strip()
+    if not title:
+        raise ValueError("Missing required field: title")
+    tags = payload.get("tags", [])
+    if not isinstance(tags, list):
+        raise ValueError("Tags must be an array")
+    slug = existing["slug"] if existing else validate_deck_slug(payload.get("slug", ""))
+    cover = str(payload.get("cover", "")).strip()
+    # The cover is a path inside the deck (assets/hero.webp) or an absolute URL.
+    if cover and not cover.startswith(("/", "http://", "https://")):
+        safe_deck_relative_path(deck_dir(slug), cover)
+        cover = f'{CONFIG["uploadsUrlPrefix"]}/decks/{slug}/{cover}'
+    return {
+        "slug": slug,
+        "title": title,
+        "description": str(payload.get("description", "")).strip(),
+        "date": str(payload.get("date", "")).strip() or time.strftime("%Y-%m-%d"),
+        "cover": cover,
+        "tags": [str(t).strip() for t in tags if str(t).strip()],
+        "language": str(payload.get("language", "")).strip()[:8],
+        "status": "published" if payload.get("status") == "published" else "draft",
+        "url": deck_url(slug),
+        "createdAt": existing.get("createdAt") if existing else time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "updatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+
+
+def deck_has_index(slug: str) -> bool:
+    return (deck_dir(slug) / "index.html").is_file()
 
 
 class ContentApiHandler(BaseHTTPRequestHandler):
@@ -589,6 +676,10 @@ class ContentApiHandler(BaseHTTPRequestHandler):
                 self.send_json(201, {"url": f'{CONFIG["uploadsUrlPrefix"]}/{target}/{final_name}'})
                 return
 
+            if pathname.startswith(f'{CONFIG["apiPrefix"]}/presentations'):
+                self.handle_presentations(method, pathname, parsed.query)
+                return
+
             for resource in ("products", "blogs"):
                 resource_path = f'{CONFIG["apiPrefix"]}/{resource}'
                 if pathname == resource_path and method == "GET":
@@ -646,16 +737,135 @@ class ContentApiHandler(BaseHTTPRequestHandler):
         except Exception as error:
             self.send_json(500, {"message": "Backend error", "detail": str(error)})
 
+    def handle_presentations(self, method: str, pathname: str, query: str):
+        base = f'{CONFIG["apiPrefix"]}/presentations'
+        rest = [unquote(part) for part in pathname[len(base):].strip("/").split("/") if part]
+
+        # GET /presentations[?includeDrafts=true]
+        if not rest and method == "GET":
+            include_drafts = parse_qs(query).get("includeDrafts", ["false"])[0].lower() == "true"
+            if include_drafts and not self.require_admin():
+                return
+            items = read_store()["presentations"]
+            if not include_drafts:
+                items = [item for item in items if is_published(item) and deck_has_index(item["slug"])]
+            self.send_json(200, items)
+            return
+
+        # Everything below changes data.
+        if not self.require_admin():
+            return
+
+        # POST /presentations  -> create the record (as a draft until files are committed)
+        if not rest and method == "POST":
+            payload = self.read_json_body()
+            item = normalize_presentation(payload)
+            item["status"] = "draft"
+            with DECK_LOCK:
+                store = read_store()
+                if any(p.get("slug") == item["slug"] for p in store["presentations"]):
+                    raise ValueError("Slug này đã tồn tại")
+                if (STATIC_DECKS_DIR / item["slug"]).exists() or deck_dir(item["slug"]).exists():
+                    raise ValueError("Slug này đã được dùng cho một bài khác")
+                store["presentations"].append(item)
+                write_store(store)
+            self.send_json(201, item)
+            return
+
+        slug = validate_deck_slug(rest[0])
+        store = read_store()
+        index = next((i for i, p in enumerate(store["presentations"]) if p.get("slug") == slug), -1)
+        if index == -1:
+            self.send_json(404, {"message": "Presentation not found"})
+            return
+        existing = store["presentations"][index]
+
+        # PUT /presentations/<slug>  -> update metadata (slug cannot change)
+        if len(rest) == 1 and method == "PUT":
+            item = normalize_presentation(self.read_json_body(), existing)
+            if item["status"] == "published" and not deck_has_index(slug):
+                raise ValueError("Bài này chưa có file HTML, chưa thể xuất bản")
+            with DECK_LOCK:
+                store = read_store()
+                store["presentations"] = [item if p.get("slug") == slug else p for p in store["presentations"]]
+                write_store(store)
+            self.send_json(200, item)
+            return
+
+        # DELETE /presentations/<slug>  -> remove the record and its files
+        if len(rest) == 1 and method == "DELETE":
+            with DECK_LOCK:
+                store = read_store()
+                store["presentations"] = [p for p in store["presentations"] if p.get("slug") != slug]
+                write_store(store)
+                shutil.rmtree(deck_dir(slug), ignore_errors=True)
+                shutil.rmtree(deck_incoming_dir(slug), ignore_errors=True)
+            self.send_json(200, {"ok": True})
+            return
+
+        # PUT /presentations/<slug>/files?path=assets/a.webp  (raw bytes) -> stage one file
+        if len(rest) == 2 and rest[1] == "files" and method == "PUT":
+            relative = parse_qs(query).get("path", [""])[0]
+            target = safe_deck_relative_path(deck_incoming_dir(slug), relative)
+            ensure_dir(target.parent)
+            self.write_body_to_file(target, DECK_FILE_LIMIT_BYTES)
+            self.send_json(201, {"path": relative})
+            return
+
+        # DELETE /presentations/<slug>/files  -> discard staged files (start over)
+        if len(rest) == 2 and rest[1] == "files" and method == "DELETE":
+            shutil.rmtree(deck_incoming_dir(slug), ignore_errors=True)
+            self.send_json(200, {"ok": True})
+            return
+
+        # POST /presentations/<slug>/commit  -> staged files replace the live deck
+        if len(rest) == 2 and rest[1] == "commit" and method == "POST":
+            incoming = deck_incoming_dir(slug)
+            if not (incoming / "index.html").is_file():
+                raise ValueError("Thiếu file index.html trong bản tải lên")
+            live = deck_dir(slug)
+            old = CONFIG["deckUploadsDir"] / f".old-{slug}-{self.timestamp_ms()}"
+            with DECK_LOCK:
+                if live.exists():
+                    live.rename(old)
+                incoming.rename(live)
+            shutil.rmtree(old, ignore_errors=True)
+            self.send_json(200, {"ok": True, "url": deck_url(slug)})
+            return
+
+        self.send_json(404, {"message": "Not found"})
+
+    def write_body_to_file(self, target: Path, limit: int):
+        try:
+            remaining = int(self.headers.get("Content-Length", ""))
+        except ValueError as error:
+            raise ValueError("Content-Length is required") from error
+        if remaining > limit:
+            raise ValueError(f"File quá lớn. Giới hạn {limit // (1024 * 1024)} MB mỗi file")
+        tmp = target.with_name(f".part-{target.name}")
+        with tmp.open("wb") as handle:
+            while remaining > 0:
+                chunk = self.rfile.read(min(1024 * 1024, remaining))
+                if not chunk:
+                    break
+                handle.write(chunk)
+                remaining -= len(chunk)
+        if remaining:
+            tmp.unlink(missing_ok=True)
+            raise ValueError("Upload bị gián đoạn")
+        tmp.replace(target)
+
     def serve_upload(self, pathname: str) -> bool:
         prefix = f'{CONFIG["uploadsUrlPrefix"]}/'
         if not pathname.startswith(prefix):
             return False
 
-        relative_path = pathname[len(prefix) :]
+        relative_path = unquote(pathname[len(prefix) :])
         file_path = (CONFIG["uploadsDir"] / relative_path).resolve()
         uploads_dir = CONFIG["uploadsDir"]
 
-        if not str(file_path).startswith(str(uploads_dir)):
+        # Hidden entries (staged .incoming-* decks, partial files) are never served.
+        if uploads_dir not in file_path.parents or any(part.startswith(".") for part in relative_path.split("/")):
             self.send_json(403, {"message": "Forbidden"})
             return True
 
@@ -664,12 +874,49 @@ class ContentApiHandler(BaseHTTPRequestHandler):
             return True
 
         content_type = mimetypes.guess_type(file_path.name)[0] or "application/octet-stream"
-        file_bytes = file_path.read_bytes()
-        self.send_response(200)
+        if content_type.startswith("text/") or content_type in ("application/javascript", "application/json"):
+            content_type += "; charset=utf-8"
+        size = file_path.stat().st_size
+        start, end = 0, size - 1
+        status = 200
+
+        # Byte ranges let browsers seek inside deck videos.
+        range_header = self.headers.get("Range", "")
+        range_match = re.match(r"^bytes=(\d*)-(\d*)$", range_header.strip())
+        if range_match and size > 0 and (range_match.group(1) or range_match.group(2)):
+            if range_match.group(1):
+                start = int(range_match.group(1))
+                end = min(int(range_match.group(2)), size - 1) if range_match.group(2) else size - 1
+            else:
+                start = max(size - int(range_match.group(2)), 0)
+            if start > end or start >= size:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return True
+            status = 206
+
+        length = end - start + 1 if size else 0
+        self.send_response(status)
         self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(file_bytes)))
+        self.send_header("Content-Length", str(length))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if status == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         self.end_headers()
-        self.wfile.write(file_bytes)
+        if self.command == "HEAD":
+            return True
+        with file_path.open("rb") as handle:
+            handle.seek(start)
+            remaining = length
+            while remaining > 0:
+                chunk = handle.read(min(1024 * 1024, remaining))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                remaining -= len(chunk)
         return True
 
     def read_json_body(self):

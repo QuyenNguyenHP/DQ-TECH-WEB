@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { Calendar, ExternalLink, Presentation as PresentationIcon, Search } from "lucide-react";
-import { presentations, presentationUrl } from "../data/presentations";
+import { presentations, presentationUrl, type Presentation } from "../data/presentations";
+import { fetchPresentations } from "../lib/contentApi";
 
 const formatDate = (iso: string) => {
   const t = Date.parse(iso);
@@ -10,9 +11,17 @@ const formatDate = (iso: string) => {
 
 export function PresentationsPage() {
   const [query, setQuery] = useState("");
+  const [uploaded, setUploaded] = useState<Presentation[]>([]);
   const q = query.trim().toLowerCase();
 
-  const items = [...presentations]
+  useEffect(() => {
+    // Decks uploaded from the admin; the built-in list still shows if the API is down.
+    fetchPresentations()
+      .then(setUploaded)
+      .catch((error) => console.error(error));
+  }, []);
+
+  const items = [...uploaded, ...presentations.filter((p) => !uploaded.some((u) => u.slug === p.slug))]
     .sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0))
     .filter(
       (p) =>
@@ -84,12 +93,18 @@ export function PresentationsPage() {
                   className="group flex flex-col rounded-2xl overflow-hidden border border-white/10 bg-white/[0.03] hover:border-[#3B82F6]/50 hover:bg-white/[0.06] transition-all"
                 >
                   <div className="relative aspect-[16/10] overflow-hidden bg-[#0A0D11]">
+                    {p.cover ? (
                     <img
                       src={p.cover}
                       alt={p.title}
                       loading="lazy"
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <PresentationIcon className="w-12 h-12 text-gray-700" />
+                      </div>
+                    )}
                     {p.language && (
                       <span className="absolute top-3 left-3 px-2 py-0.5 rounded-md text-xs font-semibold bg-black/60 text-white border border-white/15">
                         {p.language}
