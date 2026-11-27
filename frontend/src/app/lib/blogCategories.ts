@@ -15,6 +15,7 @@ export const BLOG_CATEGORIES: BlogCategory[] = [
   { id: "laptop", label: "Laptop", color: "text-[#3B82F6] bg-blue-500/10 border-blue-500/20" },
   { id: "marine", label: "Marine", color: "text-teal-300 bg-teal-500/10 border-teal-500/20" },
   { id: "cosmology", label: "Cosmology", color: "text-violet-300 bg-violet-500/10 border-violet-500/20" },
+  { id: "3d-printing", label: "3D Printing", color: "text-orange-400 bg-orange-500/10 border-orange-500/20" },
 ];
 
 /** Retired categories: old posts still show a badge but there is no filter for them. */
