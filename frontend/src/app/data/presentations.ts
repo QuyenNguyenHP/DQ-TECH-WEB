@@ -30,6 +30,16 @@ export interface Presentation {
 
 export const presentations: Presentation[] = [
   {
+    slug: "corexy-3d-printer",
+    title: "CoreXY 3D Printer: Mô phỏng máy in 3D tương tác",
+    description:
+      "Mô phỏng 3D tương tác máy in FDM CoreXY: xem đầu in chạy từng lớp, động học CoreXY hai động cơ, đùn nhựa, quạt làm mát, cắt lớp và các góc camera để tự tháo rời và tìm hiểu.",
+    date: "2026-11-28T12:00:00",
+    cover: "/decks/corexy-3d-printer/assets/cover.webp",
+    tags: ["3D Printing", "CoreXY", "FDM", "Interactive 3D"],
+    language: "EN",
+  },
+  {
     slug: "so101-camera-pick",
     title: "SO101 camera_pick: Click vào một vật, tay robot gắp nó",
     description:
